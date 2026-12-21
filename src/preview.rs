@@ -141,7 +141,7 @@ impl<'a> Tunnel<'a> {
             "{:08x}",
             (std::process::id().wrapping_mul(65537).wrapping_add(id)) & 0x7fff_ffff
         );
-        let path = format!("/data/local/tmp/escrcpy-preview-{scid}");
+        let path = format!("/data/local/tmp/ras-preview-{scid}");
         let mut tunnel = Self {
             serial,
             scid: scid.clone(),
@@ -236,7 +236,7 @@ fn run(serial: &str, shared: &Arc<Shared>, gpu: bool) -> io::Result<()> {
     if shared.stopped() {
         return Ok(());
     }
-    decode(socket, shared, gpu)
+    decode(socket, shared, gpu, serial)
 }
 
 fn decoder_command(gpu: bool) -> Command {
@@ -290,7 +290,7 @@ fn decoder_command(gpu: bool) -> Command {
     command
 }
 
-fn decode(socket: TcpStream, shared: &Arc<Shared>, gpu: bool) -> io::Result<()> {
+fn decode(socket: TcpStream, shared: &Arc<Shared>, gpu: bool, serial: &str) -> io::Result<()> {
     let shutdown = socket.try_clone()?;
     let mut child = decoder_command(gpu).spawn()?;
     let mut input = child.stdin.take().unwrap();
@@ -304,10 +304,32 @@ fn decode(socket: TcpStream, shared: &Arc<Shared>, gpu: bool) -> io::Result<()> 
     let first_frame = Arc::new(AtomicBool::new(false));
     let started = first_frame.clone();
     let worker = shared.clone();
+    let dir = crate::state::dir(serial);
     let reader = thread::spawn(move || {
+        let request = dir.join("preview.request");
         let mut bytes = vec![0; WIDTH * HEIGHT * 3];
         while !worker.stopped() && output.read_exact(&mut bytes).is_ok() {
             *worker.frame.lock().unwrap() = Some(ColorImage::from_rgb([WIDTH, HEIGHT], &bytes));
+            // Publish only a requested fresh frame; never continuously write a device's screen to disk.
+            if request.exists() {
+                if let Ok(id) = std::fs::read_to_string(&request) {
+                    if let Ok(id) = id.parse::<u64>() {
+                        let path = dir.join(format!("shot-{id}.png"));
+                        if image::save_buffer(
+                            &path,
+                            &bytes,
+                            WIDTH as u32,
+                            HEIGHT as u32,
+                            image::ColorType::Rgb8,
+                        )
+                        .is_ok()
+                            && std::fs::read_to_string(&request).ok() == Some(id.to_string())
+                        {
+                            let _ = std::fs::remove_file(&request);
+                        }
+                    }
+                }
+            }
             if !started.swap(true, Ordering::Relaxed) {
                 worker.set_status(if gpu { "Live (GPU)" } else { "Live (CPU)" });
             }

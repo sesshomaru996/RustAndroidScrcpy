@@ -1,14 +1,17 @@
 #![windows_subsystem = "windows"]
 mod actions;
 mod adb;
+mod adb_wire;
+mod dashboard;
 mod preview;
+mod state;
 
 use eframe::egui::*;
 use serde::{Deserialize, Serialize};
+use state::tool;
 use std::{
     collections::{HashMap, HashSet},
     os::windows::process::CommandExt,
-    path::PathBuf,
     process::{Child, Command, Stdio},
     sync::mpsc,
     time::Duration,
@@ -23,30 +26,6 @@ const PROFILES: [(&str, u32, u32, u32); 3] = [
     ("Balanced", 1280, 30, 4),
     ("Economy", 640, 15, 1),
 ];
-
-fn tool(name: &str) -> PathBuf {
-    let file = if name == "scrcpy-server" {
-        name.to_owned()
-    } else {
-        format!("{name}.exe")
-    };
-    let dir = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_owned();
-    let mut folders = vec![dir.join("tools")];
-    if let Some(target) = dir.ancestors().find(|p| p.ends_with("target")) {
-        folders.push(target.join("vendor/scrcpy-win64-v5.1"));
-    }
-    for folder in folders {
-        let p = folder.join(&file);
-        if p.is_file() {
-            return p;
-        }
-    }
-    file.into()
-}
 
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
@@ -72,11 +51,20 @@ impl Default for Settings {
         }
     }
 }
-fn settings_file() -> PathBuf {
-    PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
-        .join("EscrcpyNative/settings.json")
-}
 impl Settings {
+    fn load(root: &std::path::Path) -> Self {
+        let file = root.join("settings.json");
+        let bytes = match std::fs::read(file) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                std::fs::read(root.with_file_name("EscrcpyNative").join("settings.json"))
+            }
+            result => result,
+        };
+        bytes
+            .ok()
+            .and_then(|v| serde_json::from_slice(&v).ok())
+            .unwrap_or_default()
+    }
     fn args(&self, id: &str) -> Vec<String> {
         let (_, size, fps, rate) = PROFILES[self.profile];
         let mut a = vec![
@@ -97,7 +85,7 @@ impl Settings {
         a
     }
     fn save(&self) -> std::io::Result<()> {
-        let p = settings_file();
+        let p = state::root().join("settings.json");
         std::fs::create_dir_all(p.parent().unwrap())?;
         let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
         std::fs::write(&tmp, serde_json::to_vec_pretty(self)?)?;
@@ -116,6 +104,7 @@ struct App {
     streams: HashMap<String, Stream>,
     settings: Settings,
     actions: actions::Actions,
+    dashboard: dashboard::Dashboard,
     tab: usize,
     query: String,
     address: String,
@@ -159,10 +148,7 @@ impl App {
         let (tx, rx) = mpsc::channel();
         let c = ctx.clone();
         adb::watch(tx, c);
-        let mut settings: Settings = std::fs::read(settings_file())
-            .ok()
-            .and_then(|v| serde_json::from_slice(&v).ok())
-            .unwrap_or_default();
+        let mut settings = Settings::load(&state::root());
         if settings.profile >= PROFILES.len() {
             settings.profile = 1
         }
@@ -174,6 +160,7 @@ impl App {
             mirrors: HashMap::new(),
             streams: HashMap::new(),
             actions: Default::default(),
+            dashboard: Default::default(),
             tab: 0,
             query: String::new(),
             address: String::new(),
@@ -214,8 +201,9 @@ impl App {
             Ok(None) => true,
             Ok(Some(s)) => {
                 if !s.success() {
-                    self.notice =
-                        format!("Mirror exited ({s}) on {id}. Check %LOCALAPPDATA%/EscrcpyNative.");
+                    self.notice = format!(
+                        "Mirror exited ({s}) on {id}. Check %LOCALAPPDATA%/RustAndroidScrcpy."
+                    );
                 }
                 false
             }
@@ -253,7 +241,7 @@ impl App {
             };
             cmd.arg("--record").arg(path);
         }
-        let folder = settings_file().parent().unwrap().to_owned();
+        let folder = state::root();
         if std::fs::create_dir_all(&folder).is_ok() {
             if let Ok(file) = std::fs::File::create(folder.join(format!(
                 "mirror-{}.log",
@@ -591,14 +579,17 @@ impl eframe::App for App {
             .show(ctx, |ui| {
                 ui.add_space(14.);
                 ui.label(
-                    RichText::new("Escrcpy")
-                        .size(26.)
+                    RichText::new("RustAndroidScrcpy")
+                        .size(16.)
                         .strong()
                         .color(Color32::WHITE),
                 );
                 ui.colored_label(Color32::from_rgb(117, 220, 197), "NATIVE   /   0.1");
                 ui.add_space(28.);
-                for (i, title) in ["Devices", "Tools", "Preferences"].iter().enumerate() {
+                for (i, title) in ["Devices", "Tools", "AI Automation", "Preferences"]
+                    .iter()
+                    .enumerate()
+                {
                     let fill = if self.tab == i { TEAL } else { INK };
                     if ui
                         .add_sized(
@@ -646,9 +637,11 @@ impl eframe::App for App {
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new(["Devices", "Device tools", "Preferences"][self.tab])
-                            .size(28.)
-                            .strong(),
+                        RichText::new(
+                            ["Devices", "Device tools", "AI Automation", "Preferences"][self.tab],
+                        )
+                        .size(28.)
+                        .strong(),
                     );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.colored_label(
@@ -671,6 +664,7 @@ impl eframe::App for App {
                             .id_salt("tools-scroll")
                             .show(ui, |ui| self.actions.ui(ui, &ids));
                     }
+                    2 => self.dashboard.ui(ui, &self.devices),
                     _ => {
                         ScrollArea::vertical().show(ui, |ui| self.settings_ui(ui));
                     }
@@ -680,7 +674,7 @@ impl eframe::App for App {
 }
 fn main() -> eframe::Result {
     let result = eframe::run_native(
-        "Escrcpy Native",
+        "RustAndroidScrcpy",
         eframe::NativeOptions {
             viewport: ViewportBuilder::default()
                 .with_inner_size([1080., 720.])
@@ -695,6 +689,22 @@ fn main() -> eframe::Result {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn legacy_settings_only_when_new_file_is_absent() -> std::io::Result<()> {
+        use std::fs;
+        let root = std::env::temp_dir().join(format!("ras-settings-{}", std::process::id()));
+        fs::create_dir(&root)?;
+        let old = root.join("EscrcpyNative");
+        let new = root.join("RustAndroidScrcpy");
+        fs::create_dir(&old)?;
+        fs::write(old.join("settings.json"), r#"{"profile":2}"#)?;
+        assert_eq!(Settings::load(&new).profile, 2);
+        fs::create_dir(&new)?;
+        fs::write(new.join("settings.json"), r#"{"profile":0}"#)?;
+        assert_eq!(Settings::load(&new).profile, 0);
+        fs::remove_dir_all(root)
+    }
+
     #[test]
     fn profile_flags() {
         let mut s = Settings::default();

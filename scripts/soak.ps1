@@ -4,7 +4,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $process = Get-Process -Id $ProcessId
-if ($process.ProcessName -ne 'escrcpy-native') { throw 'Expected escrcpy-native' }
+if ($process.ProcessName -ne 'RustAndroidScrcpy') { throw 'Expected RustAndroidScrcpy' }
 $path = Join-Path $PSScriptRoot "../target/soak-$ProcessId.csv"
 $end = (Get-Date).AddHours($Hours)
 do {

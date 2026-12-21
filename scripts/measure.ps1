@@ -1,5 +1,5 @@
 param(
-    [string[]]$ProcessName = 'Escrcpy',
+    [string[]]$ProcessName = 'RustAndroidScrcpy',
     [ValidateRange(1, 3600)][int]$Seconds = 15
 )
 

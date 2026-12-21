@@ -1,9 +1,17 @@
 [package]
-name = "escrcpy-native"
+name = "RustAndroidScrcpy"
 version = "0.1.0"
 edition = "2021"
 
+default-run = "RustAndroidScrcpy"
+
 [dependencies]
+regex = "1"
+quick-xml = "0.41"
+image = { version="0.25", default-features=false, features=["png"] }
+windows = {version="0.62",features=["Media_Ocr","Graphics_Imaging","Globalization","Storage_Streams","Foundation_Collections"]}
+base64 = "0.22"
+tiny_http = "0.12"
 eframe = { version = "=0.31.1", default-features = false, features = ["glow", "default_fonts"] }
 rfd = "0.15"
 serde = {version="1",features=["derive"]}

@@ -1,5 +1,6 @@
+use crate::adb_wire::read_frame;
 use std::collections::HashMap;
-use std::io::{self, Read, Write};
+use std::io;
 use std::net::TcpStream;
 use std::process::Command;
 use std::sync::mpsc::Sender;
@@ -109,30 +110,8 @@ fn connect() -> io::Result<TcpStream> {
             TcpStream::connect(("127.0.0.1", 5037))?
         }
     };
-    let service = "host:track-devices";
-    write!(stream, "{:04x}{service}", service.len())?;
-    let mut status = [0; 4];
-    stream.read_exact(&mut status)?;
-    match &status {
-        b"OKAY" => Ok(stream),
-        b"FAIL" => Err(io::Error::other(read_frame(&mut stream)?)),
-        _ => Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "unknown ADB response",
-        )),
-    }
-}
-
-fn read_frame(reader: &mut impl Read) -> io::Result<String> {
-    let mut length = [0; 4];
-    reader.read_exact(&mut length)?;
-    let length = std::str::from_utf8(&length)
-        .ok()
-        .and_then(|hex| usize::from_str_radix(hex, 16).ok())
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid ADB frame length"))?;
-    let mut bytes = vec![0; length];
-    reader.read_exact(&mut bytes)?;
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
+    crate::adb_wire::request(&mut stream, "host:track-devices")?;
+    Ok(stream)
 }
 
 fn update_devices(frame: &str, cache: &mut HashMap<String, Device>) -> Vec<Device> {
