@@ -2,6 +2,19 @@
 
 Quản lý, điều khiển và kiểm thử thiết bị Android trên Windows. Bản đóng gói có giao diện Rust/egui (`RustAndroidScrcpy.exe`), CLI và MCP cho AI (`ras.exe`). Giữ thư mục `tools` cạnh hai tệp thực thi. Thiết bị phải cấp quyền USB debugging hoặc đã ghép đôi Wireless debugging. Với Wi-Fi, dùng cổng kết nối hiện trên điện thoại, không phải cổng ghép đôi. Thiết bị đã kết nối ADB tự xuất hiện.
 
+## Kết nối và điều khiển
+
+Trên Android 11 trở lên, kết nối cùng mạng Wi-Fi với máy tính, mở **Developer options → Wireless debugging** và bật tính năng này. Trong **Devices → Pair device**, chọn một trong hai cách:
+
+- **Pairing code**: trên điện thoại chọn **Pair device with pairing code**, nhập IP:port trong hộp thoại và mã 6 chữ số rồi bấm **Pair and connect**.
+- **QR code**: chọn **Pair device with QR code** trên điện thoại để quét mã trên máy tính. Mã chờ tối đa 2 phút. Không chia sẻ mã. Nếu mạng chặn mDNS, dùng cách nhập mã.
+
+Sau khi ghép đôi, ứng dụng tìm cổng kết nối qua mDNS. Nếu máy chưa xuất hiện, dùng **Connect** với IP:port ở màn hình Wireless debugging chính, khác với cổng ghép đôi.
+
+Trong **Devices**, bật **Screen off while mirroring** trước khi mở Mirror hoặc Record MP4 để tắt màn hình vật lý nhưng vẫn truyền hình và điều khiển. Trong cửa sổ Mirror dùng **Alt trái + O** để tắt, **Alt trái + Shift + O** để bật lại, **Alt trái + R** để xoay. **Show physical touches** hiển thị điểm chạm trên điện thoại. **Tools → Controls** có thêm nút bật/tắt tiếng, mở thông báo và cài đặt.
+
+Khi bấm **X**, mặc định ứng dụng hỏi thu xuống khay hệ thống, thoát hoặc hủy. Để lưu lựa chọn, vào **Preferences → When closing the manager → Save preferences**. Nhấp trái biểu tượng khay để mở lại hoặc nhấp phải để mở/thoát. Các cửa sổ Mirror và ghi hình độc lập vẫn chạy; đóng từng cửa sổ để hoàn tất MP4.
+
 ## AI Automation
 
 UI Inspector mặc định giữ kết nối ADB với một helper tạm trên Android, không cài APK. Mỗi lần đọc vẫn truy vấn cây hiện tại. Sau 60 giây không đọc, helper tự thoát. Nếu không tương thích, ứng dụng dùng lại `uiautomator dump`. [Chọn backend và đo tốc độ](docs/inspector.md#backend).

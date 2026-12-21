@@ -344,6 +344,9 @@ impl Actions {
                 ("Power", "26"),
                 ("Volume +", "24"),
                 ("Volume −", "25"),
+                ("Toggle mute", "164"),
+                ("Notifications", "83"),
+                ("Settings", "176"),
             ] {
                 if ui.button(text).clicked() {
                     self.start(ui, "Sending key…", move |serial| {

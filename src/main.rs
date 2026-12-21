@@ -3,8 +3,11 @@ mod actions;
 mod adb;
 mod adb_wire;
 mod dashboard;
+mod pairing;
+mod pairing_ui;
 mod preview;
 mod state;
+mod tray;
 
 use eframe::egui::*;
 use serde::{Deserialize, Serialize};
@@ -32,22 +35,28 @@ const PROFILES: [(&str, u32, u32, u32); 3] = [
 struct Settings {
     profile: usize,
     audio: bool,
+    screen_off: bool,
+    show_touches: bool,
     gpu: bool,
     top: bool,
     codec: String,
     aliases: HashMap<String, String>,
     groups: HashMap<String, String>,
+    on_close: tray::OnClose,
 }
 impl Default for Settings {
     fn default() -> Self {
         Self {
             profile: 1,
             audio: false,
+            screen_off: false,
+            show_touches: false,
             gpu: false,
             top: false,
             codec: "h264".into(),
             aliases: HashMap::new(),
             groups: HashMap::new(),
+            on_close: tray::OnClose::Ask,
         }
     }
 }
@@ -74,8 +83,15 @@ impl Settings {
             format!("--max-fps={fps}"),
             format!("--video-bit-rate={rate}M"),
             format!("--video-codec={}", self.codec),
-            "--no-power-on".into(),
         ];
+        if self.screen_off {
+            a.extend(["--turn-screen-off".into(), "--keep-active".into()]);
+        } else {
+            a.push("--no-power-on".into());
+        }
+        if self.show_touches {
+            a.push("--show-touches".into());
+        }
         if !self.audio {
             a.push("--no-audio".into())
         }
@@ -105,11 +121,13 @@ struct App {
     settings: Settings,
     actions: actions::Actions,
     dashboard: dashboard::Dashboard,
+    tray: tray::Tray,
     tab: usize,
     query: String,
     address: String,
     notice: String,
     connection: Option<mpsc::Receiver<String>>,
+    pairing: pairing_ui::Pairing,
     grid: bool,
 }
 fn primary(ui: &mut Ui, label: &str) -> Response {
@@ -127,7 +145,8 @@ fn card() -> Frame {
         .stroke(Stroke::new(1_f32, Color32::from_gray(224)))
 }
 impl App {
-    fn new(ctx: &Context) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        let ctx = &cc.egui_ctx;
         let mut style = (*ctx.style()).clone();
         style.visuals = Visuals::light();
         style.visuals.override_text_color = Some(INK);
@@ -161,11 +180,13 @@ impl App {
             streams: HashMap::new(),
             actions: Default::default(),
             dashboard: Default::default(),
+            tray: tray::Tray::new(cc),
             tab: 0,
             query: String::new(),
             address: String::new(),
             notice: "Waiting for ADB…".into(),
             connection: None,
+            pairing: Default::default(),
             grid: false,
         }
     }
@@ -310,6 +331,13 @@ impl App {
                     }
                 }
             });
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label("New sessions:");
+            ui.checkbox(&mut self.settings.screen_off, "Screen off while mirroring")
+                .on_hover_text("Keep Android awake and controllable with the physical display off. Applies to Mirror and Record.");
+            ui.checkbox(&mut self.settings.show_touches, "Show physical touches")
+                .on_hover_text("Highlight touches on the phone, not mouse clicks.");
         });
         ui.add_space(6.);
         let q = self.query.to_lowercase();
@@ -499,6 +527,9 @@ impl App {
                                                     self.tab = 1;
                                                 }
                                             });
+                                            if self.mirrors.contains_key(id) {
+                                                ui.label("In mirror: Left Alt+O screen off  /  Left Alt+Shift+O screen on  /  Left Alt+R rotate");
+                                            }
                                         });
                                     });
                                 });
@@ -533,6 +564,8 @@ impl App {
                 &mut self.settings.gpu,
                 "Try D3D11VA for grid previews (CPU fallback)",
             );
+            ui.separator();
+            self.settings.on_close.ui(ui);
             ui.separator();
             ui.heading("Names and groups");
             ui.label("Filter by a group on Devices, then choose Select visible.");
@@ -572,6 +605,16 @@ impl App {
 impl eframe::App for App {
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         self.sync(ctx);
+        if self.pairing.open && ctx.input(|i| i.viewport().close_requested()) {
+            self.pairing.close();
+        }
+        if self
+            .tray
+            .hidden(ctx, self.settings.on_close, &mut self.notice)
+        {
+            self.streams.clear();
+            return;
+        }
         SidePanel::left("nav")
             .resizable(false)
             .exact_width(184.)
@@ -627,7 +670,10 @@ impl eframe::App for App {
                         {
                             self.connect(ctx.clone())
                         }
-                        ui.small("Use the connection port of an already paired device.");
+                        if primary(ui, "Pair device").clicked() {
+                            self.pairing.open = true;
+                        }
+                        ui.small("Connect uses the port shown after pairing.");
                     });
                 }
                 ui.colored_label(MUTED, &self.notice);
@@ -670,6 +716,7 @@ impl eframe::App for App {
                     }
                 }
             });
+        self.pairing.show(ctx);
     }
 }
 fn main() -> eframe::Result {
@@ -681,7 +728,7 @@ fn main() -> eframe::Result {
                 .with_min_inner_size([780., 550.]),
             ..Default::default()
         },
-        Box::new(|cc| Ok(Box::new(App::new(&cc.egui_ctx)))),
+        Box::new(|cc| Ok(Box::new(App::new(cc)))),
     );
     preview::shutdown();
     result
@@ -703,6 +750,23 @@ mod tests {
         fs::write(new.join("settings.json"), r#"{"profile":0}"#)?;
         assert_eq!(Settings::load(&new).profile, 0);
         fs::remove_dir_all(root)
+    }
+
+    #[test]
+    fn screen_off_keeps_control_and_prevents_idle_sleep() {
+        let mut settings = Settings::default();
+        let normal = settings.args("phone");
+        assert!(normal.iter().any(|a| a == "--no-power-on"));
+        settings.screen_off = true;
+        settings.show_touches = true;
+        let dark = settings.args("phone");
+        for flag in ["--turn-screen-off", "--keep-active", "--show-touches"] {
+            assert!(!normal.iter().any(|a| a == flag));
+            assert!(dark.iter().any(|a| a == flag));
+        }
+        assert!(!dark
+            .iter()
+            .any(|a| a == "--no-power-on" || a == "--no-control"));
     }
 
     #[test]

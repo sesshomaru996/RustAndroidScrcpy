@@ -6,16 +6,20 @@ edition = "2021"
 default-run = "RustAndroidScrcpy"
 
 [dependencies]
+getrandom = "0.4"
+qrcode = { version = "0.14", default-features = false, features = ["image"] }
 regex = "1"
 quick-xml = "0.41"
 image = { version="0.25", default-features=false, features=["png"] }
-windows = {version="0.62",features=["Media_Ocr","Graphics_Imaging","Globalization","Storage_Streams","Foundation_Collections"]}
+windows = {version="0.62",features=["Media_Ocr","Graphics_Imaging","Globalization","Storage_Streams","Foundation_Collections","Win32_UI_WindowsAndMessaging"]}
+raw-window-handle = "0.6"
 base64 = "0.22"
 tiny_http = "0.12"
 eframe = { version = "=0.31.1", default-features = false, features = ["glow", "default_fonts"] }
 rfd = "0.15"
 serde = {version="1",features=["derive"]}
 serde_json = "1"
+tray-icon = { version = "0.28", default-features = false }
 
 [profile.release]
 opt-level = 2
