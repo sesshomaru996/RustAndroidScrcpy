@@ -1,55 +1,55 @@
 # RustAndroidScrcpy — Windows x64 (0.1)
 
-Quản lý, điều khiển và kiểm thử thiết bị Android trên Windows. Bản đóng gói có giao diện Rust/egui (`RustAndroidScrcpy.exe`), CLI và MCP cho AI (`ras.exe`). Giữ thư mục `tools` cạnh hai tệp thực thi. Thiết bị phải cấp quyền USB debugging hoặc đã ghép đôi Wireless debugging. Với Wi-Fi, dùng cổng kết nối hiện trên điện thoại, không phải cổng ghép đôi. Thiết bị đã kết nối ADB tự xuất hiện.
+Manage, control, and test Android devices from Windows. The portable package includes a Rust/egui desktop app (`RustAndroidScrcpy.exe`) and a CLI and MCP server for AI automation (`ras.exe`). Keep the `tools` directory next to both executables. Authorize USB debugging or pair the device through Wireless debugging. Devices already connected to ADB appear automatically.
 
-## Kết nối và điều khiển
+## Connect and control a device
 
-Trên Android 11 trở lên, kết nối cùng mạng Wi-Fi với máy tính, mở **Developer options → Wireless debugging** và bật tính năng này. Trong **Devices → Pair device**, chọn một trong hai cách:
+On Android 11 or later, connect the phone and computer to the same Wi-Fi network. On the phone, open **Developer options → Wireless debugging** and turn it on. In **Devices → Pair device**, choose one of these methods:
 
-- **Pairing code**: trên điện thoại chọn **Pair device with pairing code**, nhập IP:port trong hộp thoại và mã 6 chữ số rồi bấm **Pair and connect**.
-- **QR code**: chọn **Pair device with QR code** trên điện thoại để quét mã trên máy tính. Mã chờ tối đa 2 phút. Không chia sẻ mã. Nếu mạng chặn mDNS, dùng cách nhập mã.
+- **Pairing code:** On the phone, select **Pair device with pairing code**. Enter the IP address and port from that dialog and the six-digit code, then click **Pair and connect**.
+- **QR code:** On the phone, select **Pair device with QR code** and scan the code displayed on the computer. The QR code expires after two minutes. Do not share it. If the network blocks mDNS, use the pairing code instead.
 
-Sau khi ghép đôi, ứng dụng tìm cổng kết nối qua mDNS. Nếu máy chưa xuất hiện, dùng **Connect** với IP:port ở màn hình Wireless debugging chính, khác với cổng ghép đôi.
+After pairing, the app looks up the connection port via mDNS. If the device does not appear, use **Connect** with the IP address and port shown on the main Wireless debugging screen. This is not the port shown in the pairing dialog.
 
-Trong **Devices**, bật **Screen off while mirroring** trước khi mở Mirror hoặc Record MP4 để tắt màn hình vật lý nhưng vẫn truyền hình và điều khiển. Trong cửa sổ Mirror dùng **Alt trái + O** để tắt, **Alt trái + Shift + O** để bật lại, **Alt trái + R** để xoay. **Show physical touches** hiển thị điểm chạm trên điện thoại. **Tools → Controls** có thêm nút bật/tắt tiếng, mở thông báo và cài đặt.
+In **Devices**, enable **Screen off while mirroring** before opening **Mirror** or **Record MP4** to turn off the physical display while keeping video and controls active. In the mirror window, press **Left Alt + O** to turn the display off, **Left Alt + Shift + O** to turn it back on, or **Left Alt + R** to rotate. **Show physical touches** highlights touches made on the phone. **Tools → Controls** also provides buttons to toggle mute, open notifications, and open Settings.
 
-Khi bấm **X**, mặc định ứng dụng hỏi thu xuống khay hệ thống, thoát hoặc hủy. Để lưu lựa chọn, vào **Preferences → When closing the manager → Save preferences**. Nhấp trái biểu tượng khay để mở lại hoặc nhấp phải để mở/thoát. Các cửa sổ Mirror và ghi hình độc lập vẫn chạy; đóng từng cửa sổ để hoàn tất MP4.
+Clicking **X** asks whether to minimize to the system tray, exit, or cancel by default. To save a preference, select an option in **Preferences → When closing the manager**, then click **Save preferences**. Left-click the tray icon to reopen the app, or right-click it for the open and exit commands. Mirror and recording windows remain open independently; close each recording window to finalize its MP4.
 
 ## AI Automation
 
-UI Inspector mặc định giữ kết nối ADB với một helper tạm trên Android, không cài APK. Mỗi lần đọc vẫn truy vấn cây hiện tại. Sau 60 giây không đọc, helper tự thoát. Nếu không tương thích, ứng dụng dùng lại `uiautomator dump`. [Chọn backend và đo tốc độ](docs/inspector.md#backend).
+By default, UI Inspector keeps an ADB connection to a temporary Android helper without installing an APK. Each read queries the current UI tree. The helper exits after 60 seconds of inactivity. If it is incompatible, the app falls back to `uiautomator dump`. See [backend selection and benchmarks](docs/inspector.md#backend).
 
-Mở tab **AI Automation** → **Copy Codex TOML** hoặc **Copy MCP JSON** để lấy cấu hình đúng đường dẫn bản đang chạy. [Skill cho AI](skills/rust-android-scrcpy/SKILL.md) · [Đọc và thao tác màn hình](docs/inspector.md). Thử nhanh trong thư mục giải nén: `.\ras.exe device`, sau đó `.\ras.exe snapshot --device 192.168.1.130` (thay IP bằng máy của bạn).
+Open the **AI Automation** tab and click **Copy Codex TOML** or **Copy MCP JSON** to get a configuration pointing to the build you are running. See the [AI skill](skills/rust-android-scrcpy/SKILL.md) and [UI Inspector guide](docs/inspector.md). To get started, run `.\ras.exe device` from the extracted folder, followed by `.\ras.exe snapshot --device 192.168.1.130` with your device's IP address.
 
-- [Kết nối CLI/MCP, thiết lập quyền và sử dụng công cụ](docs/automation.md) · [Workflow, ghi và phát lại](docs/workflows.md) · [Logcat và chẩn đoán](docs/diagnostics.md).
-- Trong **AI Automation**, chọn đúng serial để xem phiên giữ quyền điều khiển, lịch sử công cụ và báo cáo workflow. **Errors only** lọc lỗi trong tối đa 100 sự kiện gần nhất (64 KiB cuối của nhật ký). Mức giảm dung lượng chỉ tính theo byte ở các lượt có số liệu đầu vào và đầu ra, không phải số token hay chi phí thực tế của model.
-- **Pause / Resume** và **Stop / Enable** đặt hoặc gỡ chặn lệnh của `ras` trên thiết bị đó. Không ngắt ngang lệnh ADB đang chạy, không chặn Mirror hay ADB ngoài ứng dụng. Nếu vừa Pause vừa Stop, cần Enable rồi Resume. **Release lease** thu hồi quyền giữ thiết bị khi không có lệnh đang thực thi. Để thao tác thủ công không bị AI giành lại quyền, giữ Stop trong lúc điều khiển.
-- **Open artifacts** mở thư mục lưu dữ liệu cục bộ dưới `%LOCALAPPDATA%\RustAndroidScrcpy\automation`. Ảnh màn hình, nội dung giao diện, log và báo cáo có thể chứa dữ liệu riêng tư. Kiểm tra trước khi chia sẻ.
+- [CLI/MCP setup, permissions, and tools](docs/automation.md) · [Workflows, recording, and replay](docs/workflows.md) · [Logcat and diagnostics](docs/diagnostics.md)
+- In **AI Automation**, select the device serial to view its control lease, tool history, and workflow reports. **Errors only** filters the latest 100 events at most, from the last 64 KiB of the log. The reported reduction is based on byte counts for calls with input and output measurements, not model tokens or actual cost.
+- **Pause / Resume** and **Stop / Enable** block or unblock `ras` commands on that device. They do not interrupt running ADB commands or block Mirror or external ADB clients. If the device is both paused and stopped, click **Enable**, then **Resume**. **Release lease** revokes the control lease when no command is running. To keep AI from reacquiring control while operating the device manually, leave the device stopped.
+- **Open artifacts** opens the local storage directory under `%LOCALAPPDATA%\RustAndroidScrcpy\automation`. Screenshots, UI content, logs, and reports may contain private data. Review them before sharing.
 
-## Giao diện quản lý thiết bị
+## Device manager
 
-- Devices: lọc theo model, IP, serial, biệt danh hoặc nhóm. Select visible thay lựa chọn bằng tất cả kết quả online. Lọc không tự bỏ chọn các máy khác. Mirror selected mở cửa sổ riêng cho từng máy được chọn.
-- Live grid: xem trước các máy đã chọn và đang hiện trên màn hình. Mỗi ô dùng một scrcpy-server 5.1, H.264 tối đa 384 px, 10 fps, 350 kbps, không audio. Chỉ giữ khung mới nhất. Mirror tạm dừng ô tương ứng và mở scrcpy có điều khiển. Đóng cửa sổ đó để trở lại lưới. Đóng trình quản lý không ép dừng cửa sổ scrcpy độc lập; đóng từng cửa sổ để hoàn tất MP4.
-- Preferences: Focus 1920/60/8 Mbps, Balanced 1280/30/4 Mbps, Economy 640/15/1 Mbps (giới hạn cạnh dài/fps/bitrate). Codec, audio, luôn trên cùng áp dụng cho phiên mới. D3D11VA chỉ dành cho preview, có thử lại bằng CPU. Save preferences lưu vào `%LOCALAPPDATA%\RustAndroidScrcpy\settings.json` cùng thư mục log Mirror. Khi chưa có tệp mới, ứng dụng đọc lại `%LOCALAPPDATA%\EscrcpyNative\settings.json` của bản cũ, không sửa tệp này.
-- Tools: chọn thiết bị trước. Files > Go để liệt kê, tải lên/xuống. Upload có thể ghi đè tệp trùng tên. Apps > Refresh apps để xem ứng dụng bên thứ ba. Install APK dùng adb install -r. Các nút nhóm ghi rõ số máy, tối đa 3 tác vụ cùng lúc. Shell chạy trực tiếp trên máy đang chọn, chỉ chạy lệnh tin cậy.
-- Không có zero-copy: FFmpeg riêng mỗi ô, chuyển RGB về RAM rồi đưa lên texture. Khi mở Mirror, scrcpy dùng decoder riêng. Không tự đổi bitrate trong phiên. Pin cập nhật khi kết nối và sau khoảng 120 giây không có sự kiện ADB nếu không thu nhỏ.
+- **Devices:** Filter by model, IP address, serial, alias, or group. **Select visible** replaces the selection with all matching online devices. Filtering alone does not deselect other devices. **Mirror selected** opens a separate window for each selected device.
+- **Live grid:** Preview selected devices whose tiles are visible. Each tile uses scrcpy-server 5.1 with H.264, a maximum size of 384 px, 10 fps, and 350 kbps, without audio. Only the latest frame is retained. **Mirror** pauses the corresponding preview and opens a controllable scrcpy window. Close that window to resume its preview.
+- **Preferences:** Profiles set the maximum long-edge size, frame rate, and bitrate: Focus (1920 px / 60 fps / 8 Mbps), Balanced (1280 px / 30 fps / 4 Mbps), and Economy (640 px / 15 fps / 1 Mbps). Codec, audio, and always-on-top options apply to new sessions. D3D11VA is for previews only and falls back to CPU decoding if needed. **Save preferences** writes to `%LOCALAPPDATA%\RustAndroidScrcpy\settings.json`, alongside the mirror logs. If the new settings file does not exist, the app reads the legacy `%LOCALAPPDATA%\EscrcpyNative\settings.json` without modifying it.
+- **Tools:** Select a device first. In **Files**, click **Go** to list files for upload or download. Uploading may overwrite a file with the same name. In **Apps**, click **Refresh apps** to list third-party apps. **Install APK** uses `adb install -r`. Group actions show the device count and run at most three tasks at a time. **Shell** runs commands directly on the selected device; only run commands you trust.
+- Previews are not zero-copy: each tile has its own FFmpeg process, and RGB frames pass through system memory before being uploaded to a texture. Mirror uses its own scrcpy decoder. Bitrate does not adapt during a session. Battery status updates on connection and after about 120 seconds without ADB events if the window is not minimized.
 
-## Build và kiểm tra
+## Build and test
 
-PowerShell 7, Rust stable MSVC x64, Visual Studio C++ Build Tools, FFmpeg standalone trong PATH. Đóng gói helper cần JDK 17+ (JAVA_HOME), Android SDK platform 34+ và build-tools (ANDROID_SDK_ROOT, ANDROID_HOME hoặc %LOCALAPPDATA%\Android\Sdk). Bản portable không cần JDK/SDK. Từ thư mục mã nguồn:
+Use PowerShell 7, stable Rust with the MSVC x64 toolchain, Visual Studio C++ Build Tools, and a standalone FFmpeg executable on PATH. Packaging the Android helper requires JDK 17+ (`JAVA_HOME`), Android SDK platform 34+, and Android SDK Build Tools (`ANDROID_SDK_ROOT`, `ANDROID_HOME`, or `%LOCALAPPDATA%\Android\Sdk`). The portable build does not require the JDK or SDK. From the repository root:
 
     ./scripts/package.ps1
     cargo test --release --locked
-    $env:ANDROID_SERIAL = '<serial từ adb devices>'
+    $env:ANDROID_SERIAL = '<serial from adb devices>'
     python scripts/test-mcp.py $env:ANDROID_SERIAL --benchmark
     cargo test --release --locked live_preview -- --ignored --nocapture
     ./scripts/measure.ps1 -ProcessName RustAndroidScrcpy -Seconds 15
     ./scripts/measure.ps1 -ProcessName RustAndroidScrcpy,scrcpy -Seconds 15
 
-Gói cài đặt di động: `dist/RustAndroidScrcpy-win64.zip`. Test `live_preview` chạy trên điện thoại được chỉ định, không lưu ảnh. Script đo cộng tất cả process trùng tên, không gồm ADB server; đóng các phiên không liên quan trước khi đo. Working set có thể đếm trùng trang chia sẻ. Private bytes là bộ nhớ riêng đã commit, không phải RAM cư trú.
+The portable package is `dist/RustAndroidScrcpy-win64.zip`. The `live_preview` test runs on the specified device without saving screenshots. The measurement script totals all matching processes, excluding the ADB server. Close unrelated sessions before measuring. The working-set total can double-count shared pages. Private bytes measure committed private memory, not resident RAM.
 
-## Thành phần bên ngoài
+## Third-party components
 
-- https://github.com/Genymobile/scrcpy/releases/tag/v5.1 — bộ công cụ Windows chính thức gồm adb, SDL và các thư viện FFmpeg; xem tools/LICENSE.txt.
-- FFmpeg CLI cho grid: bản cục bộ Gyan Essentials, https://www.gyan.dev/ffmpeg/builds/ và https://ffmpeg.org/ ; xem tools/FFmpeg-LICENSE.txt. Gói để chạy cục bộ, chưa chuẩn bị bộ mã nguồn và thông báo giấy phép cho phát hành lại.
-- Tham khảo chức năng: https://github.com/viarotel-org/escrcpy . Đây không phải bản phát hành chính thức của dự án đó.
+- [scrcpy 5.1](https://github.com/Genymobile/scrcpy/releases/tag/v5.1): The official Windows bundle provides ADB, SDL, and the FFmpeg libraries. See `tools/LICENSE.txt`.
+- The live grid uses the [Gyan Essentials build](https://www.gyan.dev/ffmpeg/builds/) of the [FFmpeg](https://ffmpeg.org/) CLI. See `tools/FFmpeg-LICENSE.txt`. The package is for local use; the source bundle and license notices for redistribution have not been prepared.
+- This project uses [Escrcpy](https://github.com/viarotel-org/escrcpy) as a feature reference and is not an official Escrcpy release.
